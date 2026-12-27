@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>مصباح الدريفتار</title>
+<meta name="claude:search" content="لعبة درفت ثنائية الأبعاد بمنظر من الأعلى اسمها مصباح الدريفتار. تقود السيارة في حلبة، تجمع نقاط الانجراف، وتشتري سيارات وترقيات من المرآب. Top-down 2D car drifting game, MISBAH DRIFTAR.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:#101012;color:#eee;font-family:system-ui,Tahoma,sans-serif}
+canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hidden{display:none!important}
+.screen{position:fixed;inset:0;display:flex;overflow:auto;padding:16px;background:rgba(10,10,12,.82);z-index:5}
+.box{margin:auto;width:min(520px,100%);display:flex;flex-direction:column;gap:10px;text-align:center}
+h1{font-size:clamp(34px,9vw,60px);font-style:italic;font-weight:900;text-shadow:4px 4px 0 #c8102e}
+h2{font-size:26px;border-bottom:3px solid #c8102e;padding-bottom:8px}
+.en{letter-spacing:6px;color:#999;font-size:13px;direction:ltr}
+button{font:inherit;font-weight:700;color:#fff;background:#2b2b30;border:0;border-inline-start:5px solid #c8102e;border-radius:6px;padding:12px;cursor:pointer}
+button:hover,button:focus-visible{background:#c8102e;outline:2px solid #fff}
+button:disabled{opacity:.45;cursor:default;background:#2b2b30}
+.row{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap}
+.card{background:#1b1b1f;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.sw{width:36px;height:36px;border-radius:50%;border:3px solid #555;padding:0}
+.sw.on{border-color:#fff}
+#preview{width:180px;height:100px;margin:auto}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:10px;z-index:2;pointer-events:none;text-shadow:0 2px 4px #000}
+#hud b{font-size:24px;display:block;font-variant-numeric:tabular-nums}
+#hud button{pointer-events:auto;align-self:start}
+#combo{unicode-bidi:plaintext;position:fixed;top:80px;left:0;right:0;text-align:center;font-size:30px;font-weight:900;color:#ffd23f;z-index:2;pointer-events:none;text-shadow:0 3px 0 #000}
+#touch{position:fixed;bottom:12px;left:12px;right:12px;display:flex;justify-content:space-between;direction:ltr;z-index:3;pointer-events:none}
+#touch div{display:flex;gap:10px;align-items:end}
+#touch button{pointer-events:auto;touch-action:none;width:68px;height:68px;border:2px solid #fff6;border-radius:50%;background:#0008;font-size:20px}
+#touch button.on{background:#c8102e}
+@media (hover:hover) and (pointer:fine){#touch{display:none}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" class="hidden">
+  <div>النقاط<b id="score">0</b></div>
+  <div>الوقت<b id="time">90</b></div>
+  <div>كم/س<b id="speed">0</b></div>
+  <button id="pauseBtn">إيقاف</button>
+</div>
+<div id="combo"></div>
+<div id="touch" class="hidden">
+  <div><button data-k="left" aria-label="يسار">◀</button><button data-k="right" aria-label="يمين">▶</button></div>
+  <div><button data-k="hand">درفت</button><button data-k="down" aria-label="فرامل">▼</button><button data-k="up" aria-label="بنزين">▲</button></div>
+</div>
+
+<div id="menu" class="screen"><div class="box">
+  <h1>مصباح الدريفتار</h1><div class="en">MISBAH DRIFTAR</div>
+  <div id="stats"></div>
+  <button id="startBtn">ابدأ اللعبة</button>
+  <button id="garageBtn">المرآب والمتجر</button>
+  <button id="helpBtn">طريقة اللعب</button>
+  <button id="soundBtn"></button>
+</div></div>
+
+<div id="help" class="screen hidden"><div class="box">
+  <h2>طريقة اللعب</h2>
+  <div class="card">
+    <p>الأسهم أو WASD للقيادة</p>
+    <p>مسطرة المسافة: فرامل اليد (لبدء الدرفت)</p>
+    <p>Esc: إيقاف مؤقت</p>
+    <p>على الهاتف استعمل الأزرار التي على الشاشة.</p>
+    <p>كلما طال الدرفت وكانت السرعة أكبر زادت النقاط. ثبّت السيارة لتُحفظ النقاط، والخروج إلى العشب يضيعها.</p>
+    <p>كل 10 نقاط = 1 دينار لعبة.</p>
+  </div>
+  <button class="back">رجوع</button>
+</div></div>
+
+<div id="garage" class="screen hidden"><div class="box">
+  <h2>المرآب</h2>
+  <div id="coins"></div>
+  <canvas id="preview" width="360" height="200"></canvas>
+  <div class="card"><div class="row" id="cars"></div><div id="carInfo"></div></div>
+  <div class="card"><div class="row" id="colors"></div></div>
+  <div class="card" id="upgrades"></div>
+  <button class="back">رجوع</button>
+</div></div>
+
+<div id="pause" class="screen hidden"><div class="box">
+  <h2>إيقاف مؤقت</h2>
+  <button id="resumeBtn">متابعة</button>
+  <button id="quitBtn">إنهاء الجولة</button>
+</div></div>
+
+<div id="over" class="screen hidden"><div class="box">
+  <h2>انتهت الجولة</h2>
+  <div class="card" id="result"></div>
+  <button id="againBtn">جولة جديدة</button>
+  <button class="back">القائمة الرئيسية</button>
+</div></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const CARS = [
+  {name:"كلاسيك 67", price:0,    top:430, acc:260, grip:5.2, turn:2.8, desc:"قوية وثقيلة، تنزلق بسهولة"},
+  {name:"سيدان 30",  price:1500, top:460, acc:290, grip:6.2, turn:3.2, desc:"متوازنة وسهلة التحكم"},
+  {name:"كوبيه GT\u200F",price:4000, top:530, acc:350, grip:6.0, turn:3.3, desc:"أسرع سيارة"}
+];
+const COLORS = ["#c8102e","#1d6fe0","#f2b705","#1f9d55","#e8e8e8","#17171a"];
+const UPS = {engine:"المحرك (سرعة قصوى)", turbo:"التيربو (تسارع)", tires:"الإطارات (تماسك)"};
+const KEY = "misbah-save-v1";
+let save = {coins:0, best:0, car:0, owned:[0], color:"#c8102e", ups:{engine:0,turbo:0,tires:0}, sound:true};
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) save = Object.assign(save, s); } catch (e) {}
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+
+/* ---------- الحلبة ---------- */
+const W = 2600, H = 1800, ROAD = 230;
+const PTS = [[400,400],[900,260],[1500,330],[2150,300],[2350,650],[2000,900],[2330,1250],[2100,1550],[1500,1450],[1100,1100],[800,1500],[350,1400],[520,950],[280,680]];
+const track = [];
+for (let i = 0; i < PTS.length; i++) {
+  const p = k => PTS[(i + k + PTS.length) % PTS.length];
+  for (let t = 0; t < 1; t += 1/24) {
+    const f = a => .5*((2*p(0)[a]) + (-p(-1)[a]+p(1)[a])*t + (2*p(-1)[a]-5*p(0)[a]+4*p(1)[a]-p(2)[a])*t*t + (-p(-1)[a]+3*p(0)[a]-3*p(1)[a]+p(2)[a])*t*t*t);
+    track.push([f(0), f(1)]);
+  }
+}
+const onRoad = (x, y) => track.some(p => (p[0]-x)**2 + (p[1]-y)**2 < (ROAD/2)**2);
+const layer = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return [c, c.getContext("2d")]; };
+const [ground, g] = layer(), [marks, m] = layer();
+(function drawTrack() {
+  g.fillStyle = "#2f4a2c"; g.fillRect(0, 0, W, H);
+  const path = () => { g.beginPath(); track.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); };
+  g.lineJoin = g.lineCap = "round";
+  path(); g.strokeStyle = "#eee"; g.lineWidth = ROAD + 24; g.stroke();
+  g.setLineDash([40, 40]); g.strokeStyle = "#c8102e"; g.stroke(); g.setLineDash([]);
+  path(); g.strokeStyle = "#3b3b41"; g.lineWidth = ROAD; g.stroke();
+  g.setLineDash([30, 40]); g.strokeStyle = "#ffffff55"; g.lineWidth = 4; path(); g.stroke(); g.setLineDash([]);
+})();
+
+/* ---------- السيارة (منظر من الأعلى، تتجه نحو +x) ---------- */
+function drawCar(c, color, type, steer) {
+  const round = (x,y,w,h,r,f) => { c.fillStyle = f; c.beginPath(); c.roundRect(x,y,w,h,r); c.fill(); };
+  [[16,-20],[16,20],[-18,-20],[-18,20]].forEach(([x,y]) => {
+    c.save(); c.translate(x,y); if (x > 0) c.rotate(steer*.45); round(-8,-4,16,8,2,"#0b0b0b"); c.restore();
+  });
+  round(-33,-19,66,38,[8,14,14,8][0] + type*3, color);
+  round(-14,-15,30,30,6,"#10161f");
+  round(-8,-14,17,28,4,color);
+  round(29,-15,4,8,1,"#fff6b0"); round(29,7,4,8,1,"#fff6b0");
+  round(-33,-15,4,8,1,"#ff3030"); round(-33,7,4,8,1,"#ff3030");
+  if (type === 0) { round(-33,-7,66,4,0,"#fff9"); round(-33,3,66,4,0,"#fff9"); }
+  if (type === 2) round(-36,-20,7,40,2,"#111");
+}
+
+/* ---------- الصوت ---------- */
+let audio, engineOsc, engineGain, skidGain;
+function initAudio() {
+  if (audio) { audio.resume().catch(()=>{}); return; }
+  try {
+    audio = new (window.AudioContext || window.webkitAudioContext)();
+    engineOsc = audio.createOscillator(); engineOsc.type = "sawtooth";
+    engineGain = audio.createGain(); engineGain.gain.value = 0;
+    const low = audio.createBiquadFilter(); low.frequency.value = 500;
+    engineOsc.connect(low).connect(engineGain).connect(audio.destination); engineOsc.start();
+    const buf = audio.createBuffer(1, audio.sampleRate, audio.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random()*2-1;
+    const noise = audio.createBufferSource(); noise.buffer = buf; noise.loop = true;
+    const band = audio.createBiquadFilter(); band.type = "bandpass"; band.frequency.value = 1600; band.Q.value = 3;
+    skidGain = audio.createGain(); skidGain.gain.value = 0;
+    noise.connect(band).connect(skidGain).connect(audio.destination); noise.start();
+  } catch (e) { audio = null; }
+}
+function sound(speed, skid) {
+  if (!audio) return;
+  const on = save.sound && state === "play";
+  engineOsc.frequency.value = 45 + (speed % 150) * .6 + speed * .12;
+  engineGain.gain.value = on ? .07 : 0;
+  skidGain.gain.value = on && skid ? .09 : 0;
+}
+
+/* ---------- اللعب ---------- */
+const keys = {};
+let state = "menu", car, smoke = [], total, pending, mult, driftTime, grace, timeLeft, message = "", msgT = 0;
+const stats = () => {
+  const c = CARS[save.car];
+  return { top: c.top*(1+.07*save.ups.engine), acc: c.acc*(1+.1*save.ups.turbo), grip: c.grip*(1+.08*save.ups.tires), turn: c.turn };
+};
+function reset() {
+  const a = track[0], b = track[3];
+  car = {x:a[0], y:a[1], a:Math.atan2(b[1]-a[1], b[0]-a[0]), vx:0, vy:0, steer:0};
+  total = pending = driftTime = grace = msgT = 0; mult = 1; timeLeft = 90; smoke = [];
+  m.clearRect(0, 0, W, H);
+}
+const say = t => { message = t; msgT = 1.4; };
+function bank() {
+  if (pending > 0) { const v = Math.round(pending*mult); total += v; say("+" + v); }
+  pending = driftTime = grace = 0; mult = 1;
+}
+function lose(why) { if (pending > 0) say(why); pending = driftTime = grace = 0; mult = 1; }
+
+function update(dt) {
+  const s = stats();
+  const gas = keys.up ? 1 : 0, brake = keys.down ? 1 : 0;
+  const turn = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  car.steer += (turn - car.steer) * Math.min(1, dt*10);
+  const fx = Math.cos(car.a), fy = Math.sin(car.a);
+  let fwd = car.vx*fx + car.vy*fy, lat = -car.vx*fy + car.vy*fx;
+  car.a += car.steer * s.turn * Math.max(-1, Math.min(1, fwd/150)) * (keys.hand ? 1.3 : 1) * dt;
+  if (gas) fwd += s.acc * dt * Math.max(0, 1 - fwd/s.top);
+  if (brake) fwd -= (fwd > 0 ? 520 : fwd > -130 ? 180 : 0) * dt;
+  const road = onRoad(car.x, car.y);
+  fwd *= Math.exp(-(road ? .25 : 1.8) * dt);
+  if (keys.hand) fwd *= Math.exp(-.45*dt);
+  // التماسك الجانبي: قليل = انزلاق
+  const grip = keys.hand ? 1.1 : s.grip * (Math.abs(lat) > 90 && gas ? .45 : 1);
+  lat *= Math.exp(-grip*dt);
+  const nx = Math.cos(car.a), ny = Math.sin(car.a);
+  // مزج السرعة القديمة مع اتجاه السيارة الجديد
+  const ox = fwd*fx - lat*fy, oy = fwd*fy + lat*fx;
+  const follow = 1 - Math.exp(-grip*.55*dt);
+  const spd0 = fwd < 0 ? -1 : 1, mag = Math.hypot(ox, oy);
+  car.vx = ox + (nx*mag*spd0 - ox)*follow;
+  car.vy = oy + (ny*mag*spd0 - oy)*follow;
+  car.x += car.vx*dt; car.y += car.vy*dt;
+  if (car.x < 30 || car.x > W-30) { car.x = Math.max(30, Math.min(W-30, car.x)); car.vx *= -.3; lose("اصطدام!"); }
+  if (car.y < 30 || car.y > H-30) { car.y = Math.max(30, Math.min(H-30, car.y)); car.vy *= -.3; lose("اصطدام!"); }
+
+  const speed = Math.hypot(car.vx, car.vy);
+  const f2 = car.vx*nx + car.vy*ny, l2 = -car.vx*ny + car.vy*nx;
+  const angle = Math.atan2(Math.abs(l2), f2) * 180/Math.PI;
+  const drifting = speed > 110 && angle > 13 && angle < 110;
+  if (!road) lose("خرجت من الحلبة!");
+  else if (drifting) {
+    driftTime += dt; grace = .8;
+    mult = 1 + Math.min(4, Math.floor(driftTime/2));
+    pending += speed * Math.min(angle, 60) * dt / 90;
+  } else if (grace > 0) { grace -= dt; if (grace <= 0) bank(); }
+
+  const skid = speed > 90 && (angle > 13 || (keys.hand && speed > 120));
+  if (skid) for (const side of [-1, 1]) {
+    const x = car.x - nx*20 - ny*18*side, y = car.y - ny*20 + nx*18*side;
+    m.fillStyle = "rgba(10,10,10,.28)"; m.beginPath(); m.arc(x, y, 4, 0, 7); m.fill();
+    if (Math.random() < .5) smoke.push({x, y, r:6, life:1});
+  }
+  smoke.forEach(p => { p.r += 30*dt; p.life -= dt*1.3; });
+  smoke = smoke.filter(p => p.life > 0);
+
+  timeLeft -= dt; msgT -= dt;
+  if (timeLeft <= 0) finish();
+  $("score").textContent = Math.round(total);
+  $("time").textContent = Math.max(0, Math.ceil(timeLeft));
+  $("speed").textContent = Math.round(speed*.42);
+  $("combo").textContent = pending > 1 ? Math.round(pending) + " × " + mult : (msgT > 0 ? message : "");
+  sound(speed, skid);
+}
+
+const canvas = $("game"), ctx = canvas.getContext("2d");
+function render() {
+  const d = Math.min(2, devicePixelRatio || 1), vw = innerWidth, vh = innerHeight;
+  if (canvas.width !== Math.round(vw*d) || canvas.height !== Math.round(vh*d)) { canvas.width = Math.round(vw*d); canvas.height = Math.round(vh*d); }
+  const z = Math.max(.5, Math.min(1.1, Math.min(vw, vh)/700));
+  ctx.setTransform(d,0,0,d,0,0); ctx.fillStyle = "#1d2e1b"; ctx.fillRect(0,0,vw,vh);
+  ctx.translate(vw/2, vh/2); ctx.scale(z, z); ctx.translate(-car.x, -car.y);
+  ctx.drawImage(ground, 0, 0); ctx.drawImage(marks, 0, 0);
+  ctx.save(); ctx.translate(car.x, car.y); ctx.rotate(car.a); drawCar(ctx, save.color, save.car, car.steer); ctx.restore();
+  smoke.forEach(p => { ctx.fillStyle = `rgba(220,220,220,${p.life*.3})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); });
+}
+
+/* ---------- الشاشات ---------- */
+function show(name) {
+  state = name;
+  ["menu","help","garage","pause","over"].forEach(id => $(id).classList.toggle("hidden", id !== name));
+  const playing = name === "play" || name === "pause";
+  $("hud").classList.toggle("hidden", !playing);
+  $("touch").classList.toggle("hidden", name !== "play");
+  if (!playing) $("combo").textContent = "";
+  for (const k in keys) keys[k] = false;
+  if (name === "menu") {
+    $("stats").textContent = `أفضل نتيجة: ${save.best} · الرصيد: ${save.coins}`;
+    $("soundBtn").textContent = save.sound ? "الصوت: يعمل" : "الصوت: متوقف";
+  }
+  if (name === "garage") garage();
+  sound(0, false);
+}
+function finish() {
+  bank();
+  const score = Math.round(total), earned = Math.floor(score/10), record = score > save.best;
+  save.best = Math.max(save.best, score); save.coins += earned; persist();
+  $("result").innerHTML = `<p>النقاط: <b>${score}</b></p><p>المكافأة: <b>${earned}</b> دينار</p><p>${record ? "رقم قياسي جديد!" : "أفضل نتيجة: " + save.best}</p>`;
+  show("over");
+}
+function button(parent, text, click, disabled) {
+  const b = document.createElement("button"); b.textContent = text; b.onclick = click; b.disabled = !!disabled; parent.append(b); return b;
+}
+function garage() {
+  $("coins").textContent = "الرصيد: " + save.coins + " دينار";
+  const cars = $("cars"); cars.textContent = "";
+  CARS.forEach((c, i) => {
+    const has = save.owned.includes(i);
+    button(cars, i === save.car ? "✓ " + c.name : has ? c.name : `${c.name} — ${c.price}`, () => {
+      if (!has) { if (save.coins < c.price) return; save.coins -= c.price; save.owned.push(i); }
+      save.car = i; persist(); garage();
+    }, !has && save.coins < c.price);
+  });
+  $("carInfo").textContent = CARS[save.car].desc;
+  const colors = $("colors"); colors.textContent = "";
+  COLORS.forEach(col => {
+    const b = button(colors, "", () => { save.color = col; persist(); garage(); });
+    b.className = "sw" + (col === save.color ? " on" : ""); b.style.background = col; b.setAttribute("aria-label", "لون " + col);
+  });
+  const ups = $("upgrades"); ups.textContent = "";
+  for (const k in UPS) {
+    const lv = save.ups[k], price = 300*(lv+1);
+    button(ups, `${UPS[k]} ${"■".repeat(lv)}${"□".repeat(3-lv)} ${lv < 3 ? "— " + price : "— كاملة"}`, () => {
+      save.coins -= price; save.ups[k]++; persist(); garage();
+    }, lv >= 3 || save.coins < price);
+  }
+  const p = $("preview").getContext("2d");
+  p.setTransform(1,0,0,1,0,0); p.clearRect(0,0,360,200); p.translate(180,100); p.scale(4,4); drawCar(p, save.color, save.car, 0);
+}
+
+$("startBtn").onclick = $("againBtn").onclick = () => { initAudio(); reset(); document.activeElement.blur(); show("play"); };
+$("garageBtn").onclick = () => show("garage");
+$("helpBtn").onclick = () => show("help");
+$("soundBtn").onclick = () => { save.sound = !save.sound; persist(); show("menu"); };
+document.querySelectorAll(".back").forEach(b => b.onclick = () => show("menu"));
+$("pauseBtn").onclick = () => show("pause");
+$("resumeBtn").onclick = () => { document.activeElement.blur(); show("play"); };
+$("quitBtn").onclick = finish;
+
+const MAP = {ArrowUp:"up", KeyW:"up", ArrowDown:"down", KeyS:"down", ArrowLeft:"left", KeyA:"left", ArrowRight:"right", KeyD:"right", Space:"hand"};
+addEventListener("keydown", e => {
+  if (e.code === "Escape") { if (state === "play") show("pause"); else if (state === "pause") show("play"); }
+  if (state === "play" && MAP[e.code]) { keys[MAP[e.code]] = true; e.preventDefault(); }
+});
+addEventListener("keyup", e => { if (MAP[e.code]) keys[MAP[e.code]] = false; });
+document.querySelectorAll("#touch button").forEach(b => {
+  const set = v => { keys[b.dataset.k] = v; b.classList.toggle("on", v); };
+  b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); set(true); };
+  b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => set(false);
+});
+addEventListener("blur", () => { if (state === "play") show("pause"); });
+addEventListener("contextmenu", e => e.preventDefault());
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(.033, (now - last)/1000); last = now;
+  if (state === "play") update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+reset(); show("menu"); requestAnimationFrame(loop);
+</script>
+</body>
+</html>
